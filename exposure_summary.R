@@ -37,6 +37,10 @@ exp_summary
 # Option B - print via a plain data.frame:
 print(as.data.frame(exp_summary), digits = 7)
 
+# Option B2 - stays numeric, always prints exactly 2 decimals (pillar >= 1.6):
+exp_summary %>%
+  mutate(across(c(cum_pt_yrs, med_exp_month), ~ pillar::num(.x, digits = 2)))
+
 # Option C - fixed 2-decimal character columns (for output/reporting).
 # Do this only on the display copy; keep exp_summary numeric for further maths.
 exp_summary_disp <- exp_summary %>%
