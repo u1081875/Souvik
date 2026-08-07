@@ -1,12 +1,12 @@
 # Placebo-controlled exposure summary (ACT16852 + DRI19220)
-# One grouped summarise instead of one pipeline per treatment arm.
+# One grouped summarise replaces the three per-arm pipelines.
+#   ACT16852 / Placebo, ACT16852 / SAR442970, DRI19220 / Blinded
 
 library(dplyr)
 
 # ---------------------------------------------------------------
 # 1. All three arms in a single grouped summary
 # ---------------------------------------------------------------
-# ACT16852 / Placebo, ACT16852 / SAR442970, DRI19220 / Blinded
 exp_summary <- ades %>%
   filter(
     PL01FL == "Y",
@@ -25,24 +25,12 @@ exp_summary <- ades %>%
     .groups = "drop"
   )
 
-exp_summary
-
 # ---------------------------------------------------------------
-# 1b. Show 2 decimals (tibbles hide trailing zeros by default)
+# 2. Display copy - exactly 2 decimal places
 # ---------------------------------------------------------------
-# Option A - change how tibbles print, values stay numeric:
-options(pillar.sigfig = 7)   # enough digits that 123.40 is not truncated
-exp_summary
-
-# Option B - print via a plain data.frame:
-print(as.data.frame(exp_summary), digits = 7)
-
-# Option B2 - stays numeric, always prints exactly 2 decimals (pillar >= 1.6):
-exp_summary %>%
-  mutate(across(c(cum_pt_yrs, med_exp_month), ~ pillar::num(.x, digits = 2)))
-
-# Option C - fixed 2-decimal character columns (for output/reporting).
-# Do this only on the display copy; keep exp_summary numeric for further maths.
+# round() already rounds to 2 dp; formatC() keeps the trailing zeros
+# visible (1234.5 -> "1234.50"). Columns become character, so keep
+# exp_summary itself for any further arithmetic.
 exp_summary_disp <- exp_summary %>%
   mutate(across(c(cum_pt_yrs, med_exp_month),
                 ~ formatC(.x, format = "f", digits = 2)))
@@ -50,20 +38,27 @@ exp_summary_disp <- exp_summary %>%
 exp_summary_disp
 
 # ---------------------------------------------------------------
-# 2. Optional: pull out a single arm when needed
+# 3. Optional: pull out a single arm
 # ---------------------------------------------------------------
-exp_summary %>% filter(STUDYID == "ACT16852", AACTARM == "Placebo")
+exp_summary_disp %>% filter(STUDYID == "ACT16852", AACTARM == "Placebo")
+exp_summary_disp %>% filter(STUDYID == "ACT16852", AACTARM == "SAR442970")
+exp_summary_disp %>% filter(STUDYID == "DRI19220", AACTARM == "Blinded")
 
 # ---------------------------------------------------------------
-# 3. Optional: add an overall (pooled) row
+# 4. Optional: append a pooled "All arms" row, then format
 # ---------------------------------------------------------------
-exp_summary_tot <- ades %>%
+plc_pool <- ades %>%
   filter(
     PL01FL == "Y",
     (STUDYID == "ACT16852" & AACTARM %in% c("Placebo", "SAR442970")) |
       (STUDYID == "DRI19220" & AACTARM == "Blinded")
   ) %>%
-  mutate(exp_yrs = AP01DURY, exp_mon = AP01DURY * 12) %>%
+  mutate(
+    exp_yrs = AP01DURY,
+    exp_mon = AP01DURY * 12
+  )
+
+exp_summary_tot <- plc_pool %>%
   group_by(STUDYID, AACTARM) %>%
   summarise(
     n_sub         = n(),
@@ -72,13 +67,7 @@ exp_summary_tot <- ades %>%
     .groups = "drop"
   ) %>%
   bind_rows(
-    ades %>%
-      filter(
-        PL01FL == "Y",
-        (STUDYID == "ACT16852" & AACTARM %in% c("Placebo", "SAR442970")) |
-          (STUDYID == "DRI19220" & AACTARM == "Blinded")
-      ) %>%
-      mutate(exp_yrs = AP01DURY, exp_mon = AP01DURY * 12) %>%
+    plc_pool %>%
       summarise(
         STUDYID       = "All",
         AACTARM       = "All arms",
@@ -86,6 +75,8 @@ exp_summary_tot <- ades %>%
         cum_pt_yrs    = round(sum(exp_yrs, na.rm = TRUE), 2),
         med_exp_month = round(median(exp_mon, na.rm = TRUE), 2)
       )
-  )
+  ) %>%
+  mutate(across(c(cum_pt_yrs, med_exp_month),
+                ~ formatC(.x, format = "f", digits = 2)))
 
 exp_summary_tot
