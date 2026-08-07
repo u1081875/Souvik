@@ -28,6 +28,24 @@ exp_summary <- ades %>%
 exp_summary
 
 # ---------------------------------------------------------------
+# 1b. Show 2 decimals (tibbles hide trailing zeros by default)
+# ---------------------------------------------------------------
+# Option A - change how tibbles print, values stay numeric:
+options(pillar.sigfig = 7)   # enough digits that 123.40 is not truncated
+exp_summary
+
+# Option B - print via a plain data.frame:
+print(as.data.frame(exp_summary), digits = 7)
+
+# Option C - fixed 2-decimal character columns (for output/reporting).
+# Do this only on the display copy; keep exp_summary numeric for further maths.
+exp_summary_disp <- exp_summary %>%
+  mutate(across(c(cum_pt_yrs, med_exp_month),
+                ~ formatC(.x, format = "f", digits = 2)))
+
+exp_summary_disp
+
+# ---------------------------------------------------------------
 # 2. Optional: pull out a single arm when needed
 # ---------------------------------------------------------------
 exp_summary %>% filter(STUDYID == "ACT16852", AACTARM == "Placebo")
